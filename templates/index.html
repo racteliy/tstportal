@@ -1,0 +1,405 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>SQL Raporlama</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <style>
+      :root {
+            --ibm-green-60: #198038;
+            --ibm-green-40: #42be65;
+            --ibm-black: #000000;
+            --ibm-cg-90: #21272a;
+            --ibm-gray-10: #f4f4f4;
+            --ibm-white: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: var(--ibm-gray-10);
+            color: #161616;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 270px;
+            background: var(--ibm-cg-90);
+            color: var(--ibm-white);
+            padding: 20px 10px 70px 10px;
+            box-sizing: border-box;
+            overflow-y: auto;
+            overflow-x: hidden;
+        }
+
+        .category {
+            margin-bottom: 12px;
+        }
+
+        .cat-header {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            cursor: pointer;
+        }
+
+        .cat-btn {
+            flex-grow: 1;
+            background: #2b3136;
+            color: var(--ibm-white);
+            border: none;
+            text-align: left;
+            padding: 10px;
+            font-size: 15px;
+            border-radius: 6px;
+            cursor: pointer;
+        }
+
+        .cat-btn.active {
+            background: var(--ibm-green-60);
+            color: #0b1f13;
+        }
+
+        .add-btn {
+            background: var(--ibm-green-60);
+            border: none;
+            color: var(--ibm-white);
+            font-size: 18px;
+            width: 30px;
+            height: 30px;
+            border-radius: 50%;
+            cursor: pointer;
+            margin-left: 6px;
+        }
+
+        .add-btn:hover {
+            background: var(--ibm-green-40);
+        }
+
+        .report-list {
+            list-style: none;
+            padding-left: 12px;
+            margin: 8px 0 0 0;
+            display: block;
+        }
+
+        .report-list a {
+            color: #e5e5e5;
+            text-decoration: none;
+            display: inline-block;
+            padding: 6px 8px;
+            border-radius: 6px;
+            font-size: 12px;
+        }
+
+        .report-list a:hover {
+            background: #343a3f;
+        }
+
+        .active-link {
+            background: var(--ibm-green-60);
+            color: #0b1f13 !important;
+            font-weight: bold;
+        }
+
+        .add-form {
+            background: rgba(255, 255, 255, 0.08);
+            padding: 8px;
+            border-radius: 8px;
+            margin-top: 8px;
+            display: none;
+        }
+
+        .main-content {
+            margin-left: 270px;
+            padding: 30px;
+        }
+
+        .chart-container {
+            background: var(--ibm-white);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            width: 100%;
+            max-width: 95vw;
+            min-height: 500px;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .sql-box-wrapper {
+            background: #fff;
+            border-radius: 10px;
+            box-shadow: 0 2px 8px rgba(0, 0, 0, 0.05);
+            padding: 10px 15px;
+            margin-bottom: 20px;
+        }
+		
+		.editable-sql {
+			background: #f7f8f8;
+			border: 1px solid #dde1e6;
+			border-radius: 8px;
+			padding: 10px;
+			font-family: monospace;
+			font-size: 14px;
+			white-space: pre-wrap;
+			overflow: hidden;
+			width: 100%;
+			min-height: 40px;
+			max-height: 120px; /* yaklaşık 3 satır */
+			transition: max-height 0.3s ease;
+		}
+		
+		.editable-sql.expanded {
+			max-height: 1000px; /* düzenle modunda tam boy */
+			overflow: auto;
+		}
+
+
+        .edit-bar {
+            margin-bottom: 10px;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .editable-title {
+            font-size: 22px;
+            border: none;
+            background: transparent;
+            outline: none;
+            font-weight: bold;
+            flex-grow: 1;
+        }
+
+        .date-inputs {
+            margin: 15px 0;
+        }
+
+        input[type="date"] {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #c6c6c6;
+            background: #fff;
+            color: #161616;
+        }
+
+        button.action-btn {
+            background: var(--ibm-green-60);
+            border: none;
+            color: var(--ibm-white);
+            border-radius: 6px;
+            padding: 8px 14px;
+            cursor: pointer;
+            transition: background .15s ease;
+        }
+
+        button.action-btn:hover {
+            background: var(--ibm-green-40);
+        }
+
+        button.action-btn.delete {
+            background: #da1e28;
+        }
+
+        button.action-btn.delete:hover {
+            background: #ba1b23;
+        }
+
+        .admin-link {
+            display: block;
+            text-align: center;
+            background: #198038;
+            color: white;
+            padding: 6px 8px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 13px;
+            margin-top: 15px;
+        }
+
+        .admin-link:hover {
+            background: #42be65;
+            color: #0b1f13;
+        }
+
+        /* 🔹 Tablo tasarımı */
+        .table-container {
+            background: var(--ibm-white);
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .table-container h3 {
+            margin-bottom: 10px;
+            font-size: 18px;
+            color: #161616;
+        }
+
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .result-table th {
+            background: var(--ibm-green-60);
+            color: white;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .result-table td {
+            padding: 8px;
+            text-align: center;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .result-table tr:nth-child(even) {
+            background: #f7f8f8;
+        }
+
+        .result-wrapper {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        {% for cat in categories %}
+        <div class="category" data-cat="{{ cat }}">
+            <div class="cat-header">
+                <button type="button" class="cat-btn {% if current_category==cat %}active{% endif %}">{{ cat.upper() }} Raporları</button>
+                <button type="button" class="add-btn" title="Yeni Rapor Ekle">+</button>
+            </div>
+            <ul class="report-list">
+                {% for r in reports if r.category == cat %}
+                <li>
+                    <a href="{{ url_for('show_report', report_id=r.id) }}"
+                        class="{% if current_report and r.id == current_report.id %}active-link{% endif %}">{{ r.name }}</a>
+                </li>
+                {% endfor %}
+            </ul>
+            <form class="add-form" method="POST" action="{{ url_for('add_report') }}">
+                <input type="hidden" name="category" value="{{ cat }}">
+                <input type="text" name="name" placeholder="Rapor Adı" required>
+                <textarea name="query" placeholder="SQL Sorgusu"></textarea>
+                <button type="submit">Kaydet</button>
+            </form>
+        </div>
+        {% endfor %}
+        <a href="{{ url_for('admin') }}" class="admin-link">⚙️ Admin Paneli</a>
+    </div>
+
+    <div class="main-content">
+        {% if current_report %}
+        <div class="edit-bar">
+            <input type="text" id="reportTitle" class="editable-title" value="{{ current_report.name }}" readonly>
+            <button id="editBtn" class="action-btn" onclick="enableEdit()">Düzenle</button>
+            <button id="saveBtn" class="action-btn" style="display:none;" onclick="saveChanges()">Kaydet</button>
+            <form method="POST" action="{{ url_for('delete_report', report_id=current_report.id) }}" style="margin-left:auto;">
+                <button type="submit" class="action-btn delete" onclick="return confirm('Bu raporu silmek istediğinize emin misiniz?')">Sil</button>
+            </form>
+        </div>
+
+        <div id="sqlBox" class="editable-sql" contenteditable="false">{{ query }}</div>
+
+        <!-- 🔹 TEK FORM BLOĞU -->
+        <form method="GET" class="date-inputs">
+            {% if has_kurum %}
+            <label for="kurum_kodu">🏦 Kurum Seç:</label>
+            <select name="kurum_kodu" id="kurum_kodu">
+                <option value="">-- Kurum Seçiniz --</option>
+                {% for k in kurumlar %}
+                    <option value="{{ k.kurum_kodu }}" {% if kurum_kodu == k.kurum_kodu %}selected{% endif %}>
+                        {{ k.kurum_adi }}
+                    </option>
+                {% endfor %}
+            </select>
+            {% endif %}
+
+            {% if has_range %}
+            <label>📅 Başlangıç:</label>
+            <input type="date" name="start_date" value="{{ start_date }}">
+            <label>Bitiş:</label>
+            <input type="date" name="end_date" value="{{ end_date }}">
+            {% elif has_single %}
+            <label>📅 Tarih:</label>
+            <input type="date" name="date" value="{{ date }}">
+            {% endif %}
+            <button type="submit" class="action-btn">Filtrele</button>
+        </form>
+
+        <div class="chart-container">{{ chart|safe }}</div>
+
+        {% if table %}
+        <div class="table-container">
+            <h3>🔍 Sorgu Sonuçları</h3>
+            <div class="result-wrapper">
+                {{ table|safe }}
+            </div>
+        </div>
+        {% endif %}
+        {% else %}
+        <h1>SQL Raporlama</h1>
+        <p>Sol menüden rapor seçin.</p>
+        {% endif %}
+    </div>
+
+    <script>
+        document.querySelectorAll('.add-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const form = btn.closest('.category').querySelector('.add-form');
+                form.style.display = (form.style.display === 'block' ? 'none' : 'block');
+                if (form.style.display === 'block') {
+                    form.querySelector('input[name="name"]').focus();
+                }
+            });
+        });
+
+        document.querySelectorAll('.cat-btn').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const reportList = btn.closest('.category').querySelector('.report-list');
+                reportList.style.display = (reportList.style.display === 'block' ? 'none' : 'block');
+            });
+        });
+
+		function enableEdit() {
+			const sqlBox = document.getElementById('sqlBox');
+			document.getElementById('reportTitle').readOnly = false;
+			sqlBox.contentEditable = true;
+			sqlBox.classList.add('expanded'); // kutuyu büyüt
+			document.getElementById('editBtn').style.display = 'none';
+			document.getElementById('saveBtn').style.display = 'inline-block';
+		}
+
+
+        function saveChanges() {
+            const title = document.getElementById('reportTitle').value;
+            const sql = document.getElementById('sqlBox').innerText.trim();
+            const form = document.createElement('form');
+            form.method = 'POST';
+            form.action = window.location.href;
+            const tInput = document.createElement('input');
+            tInput.name = 'new_name';
+            tInput.value = title;
+            form.appendChild(tInput);
+            const qInput = document.createElement('input');
+            qInput.name = 'query';
+            qInput.value = sql;
+            form.appendChild(qInput);
+            document.body.appendChild(form);
+            form.submit();
+        }
+    </script>
+</body>
+</html>

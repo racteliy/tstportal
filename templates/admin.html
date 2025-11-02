@@ -1,0 +1,239 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+    <meta charset="UTF-8">
+    <title>SQL Raporlama</title>
+    <script src="https://cdn.plot.ly/plotly-latest.min.js"></script>
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/flatpickr/dist/flatpickr.min.css">
+    <script src="https://cdn.jsdelivr.net/npm/flatpickr"></script>
+    <style>
+      :root {
+            --ibm-green-60: #198038;
+            --ibm-green-40: #42be65;
+            --ibm-cg-90: #21272a;
+            --ibm-gray-10: #f4f4f4;
+            --ibm-white: #ffffff;
+        }
+
+        body {
+            margin: 0;
+            font-family: Arial, sans-serif;
+            background: var(--ibm-gray-10);
+            color: #161616;
+        }
+
+        .sidebar {
+            position: fixed;
+            top: 0;
+            left: 0;
+            bottom: 0;
+            width: 270px;
+            background: var(--ibm-cg-90);
+            color: var(--ibm-white);
+            padding: 20px 10px 70px 10px;
+            box-sizing: border-box;
+            overflow-y: auto;
+        }
+
+        .main-content {
+            margin-left: 270px;
+            padding: 30px;
+        }
+
+        .chart-container {
+            background: var(--ibm-white);
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+            padding: 20px;
+        }
+
+        /* 🔹 Tema seçici */
+        .theme-selector {
+            margin-top: 15px;
+            margin-bottom: 25px;
+        }
+
+        select {
+            padding: 6px 10px;
+            border-radius: 6px;
+            border: 1px solid #c6c6c6;
+            background: #fff;
+            color: #161616;
+            font-size: 14px;
+        }
+
+        .table-container {
+            background: var(--ibm-white);
+            margin-top: 25px;
+            padding: 20px;
+            border-radius: 12px;
+            box-shadow: 0 4px 12px rgba(0, 0, 0, 0.08);
+        }
+
+        .result-table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 14px;
+        }
+
+        .result-table th {
+            background: var(--ibm-green-60);
+            color: white;
+            padding: 8px;
+            text-align: center;
+        }
+
+        .result-table td {
+            padding: 8px;
+            text-align: center;
+            border-bottom: 1px solid #e0e0e0;
+        }
+
+        .result-wrapper {
+            max-height: 400px;
+            overflow-y: auto;
+        }
+
+        .admin-link {
+            display: block;
+            text-align: center;
+            background: #198038;
+            color: white;
+            padding: 6px 8px;
+            border-radius: 4px;
+            text-decoration: none;
+            font-size: 13px;
+            margin-top: 15px;
+        }
+
+        .admin-link:hover {
+            background: #42be65;
+            color: #0b1f13;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="sidebar">
+        {% for cat in categories %}
+        <div class="category" data-cat="{{ cat }}">
+            <button type="button" class="cat-btn {% if current_category==cat %}active{% endif %}">
+                {{ cat.upper() }} Raporları
+            </button>
+            <ul class="report-list">
+                {% for r in reports if r.category == cat %}
+                <li>
+                    <a href="{{ url_for('show_report', report_id=r.id) }}"
+                       class="{% if current_report and r.id == current_report.id %}active-link{% endif %}">
+                        {{ r.name }}
+                    </a>
+                </li>
+                {% endfor %}
+            </ul>
+        </div>
+        {% endfor %}
+        <a href="{{ url_for('admin') }}" class="admin-link">⚙️ Admin Paneli</a>
+    </div>
+
+    <div class="main-content">
+        {% if current_report %}
+        <div class="edit-bar">
+            <input type="text" id="reportTitle" class="editable-title" value="{{ current_report.name }}" readonly>
+            <button id="editBtn" class="action-btn" onclick="enableEdit()">Düzenle</button>
+            <button id="saveBtn" class="action-btn" style="display:none;" onclick="saveChanges()">Kaydet</button>
+            <form method="POST" action="{{ url_for('delete_report', report_id=current_report.id) }}" style="margin-left:auto;">
+                <button type="submit" class="action-btn delete"
+                        onclick="return confirm('Bu raporu silmek istediğinize emin misiniz?')">Sil</button>
+            </form>
+        </div>
+
+        <div id="sqlBox" class="editable-sql" contenteditable="false">{{ query }}</div>
+
+        <form method="GET" class="date-inputs">
+            {% if has_kurum %}
+            <label for="kurum_kodu">🏦 Kurum Seç:</label>
+            <select name="kurum_kodu" id="kurum_kodu">
+                <option value="">-- Kurum Seçiniz --</option>
+                {% for k in kurumlar %}
+                <option value="{{ k.kurum_kodu }}" {% if kurum_kodu == k.kurum_kodu %}selected{% endif %}>{{ k.kurum_adi }}</option>
+                {% endfor %}
+            </select>
+            {% endif %}
+
+            {% if has_range %}
+            <label>📅 Başlangıç:</label>
+            <input type="date" name="start_date" value="{{ start_date }}">
+            <label>Bitiş:</label>
+            <input type="date" name="end_date" value="{{ end_date }}">
+            {% elif has_single %}
+            <label>📅 Tarih:</label>
+            <input type="date" name="date" value="{{ date }}">
+            {% endif %}
+            <button type="submit" class="action-btn">Filtrele</button>
+        </form>
+
+        <div class="chart-container">{{ chart|safe }}</div>
+
+        <!-- 🔹 Tema seçici -->
+        <div class="theme-selector">
+            <label for="chartTheme">🎨 Grafik Teması:</label>
+            <select id="chartTheme">
+                <option value="pastel" selected>Pastel</option>
+                <option value="dark">Koyu</option>
+                <option value="vibrant">Canlı</option>
+                <option value="minimal">Minimal</option>
+                <option value="cool">Soğuk Tonlar</option>
+            </select>
+        </div>
+
+        {% if table %}
+        <div class="table-container">
+            <h3>🔍 Sorgu Sonuçları</h3>
+            <div class="result-wrapper">{{ table|safe }}</div>
+        </div>
+        {% endif %}
+        {% else %}
+        <h1>SQL Raporlama</h1>
+        <p>Sol menüden rapor seçin.</p>
+        {% endif %}
+    </div>
+
+    <script>
+        // 🎨 Tema renkleri
+        const themeColors = {
+            pastel: ['#AEC6CF', '#FFB347', '#B39EB5', '#77DD77', '#FF6961'],
+            dark: ['#264653', '#2A9D8F', '#E9C46A', '#F4A261', '#E76F51'],
+            vibrant: ['#FF6384', '#36A2EB', '#FFCE56', '#4BC0C0', '#9966FF'],
+            minimal: ['#999999', '#BBBBBB', '#DDDDDD', '#777777', '#AAAAAA'],
+            cool: ['#9AD0F5', '#7AB8F0', '#4682B4', '#5DADE2', '#A9CCE3']
+        };
+
+        function recolorChart(theme) {
+            const colors = themeColors[theme];
+            const chartDiv = document.querySelector('.chart-container > div');
+            if (!chartDiv) return;
+
+            const chartId = chartDiv.id;
+            const plot = document.getElementById(chartId);
+            if (!plot || !plot.data) return;
+
+            plot.data.forEach((trace, i) => {
+                trace.marker = trace.marker || {};
+                trace.line = trace.line || {};
+                trace.marker.color = colors[i % colors.length];
+                trace.line.color = colors[i % colors.length];
+            });
+
+            Plotly.react(plot, plot.data, plot.layout);
+        }
+
+        document.addEventListener("DOMContentLoaded", function() {
+            const themeSelect = document.getElementById("chartTheme");
+            recolorChart("pastel"); // default pastel
+            themeSelect.addEventListener("change", function() {
+                recolorChart(this.value);
+            });
+        });
+    </script>
+</body>
+</html>
